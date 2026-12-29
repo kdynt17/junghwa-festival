@@ -1,0 +1,65 @@
+{
+  "rules": {
+    "fest": {
+      // 비밀번호. 비어 있을 때 한 번만 만들 수 있고, 아무도 읽을 수 없다.
+      "secret": {
+        "pin": {
+          ".write": "!data.exists() && newData.isString() && newData.val().length >= 6 && newData.val().length <= 40"
+        }
+      },
+
+      // 스태프가 저장할 때마다 함께 보내는 "비밀번호-일회용값". 비밀번호가 맞아야만 써진다.
+      "gate": {
+        ".write": "root.child('fest/secret/pin').exists() && newData.child('n').isString() && newData.child('n').val().length === 16 && newData.child('v').val() === root.child('fest/secret/pin').val() + '-' + newData.child('n').val()"
+      },
+
+      // 학생 폰마다 가진 열쇠. 등록할 때 한 번만 만들어지고, 아무도 읽을 수 없다.
+      "own": {
+        "$id": {
+          ".write": "!data.exists() && newData.isString() && newData.val().length === 24 && !root.child('fest/pub/players').child($id).exists() && newData.parent().parent().child('pub/players').child($id).exists()"
+        }
+      },
+
+      // 학생이 저장할 때마다 함께 보내는 "열쇠-일회용값".
+      "proof": {
+        "$id": {
+          ".write": "root.child('fest/own').child($id).exists() && newData.child('n').isString() && newData.child('n').val().length === 16 && newData.child('v').val() === root.child('fest/own').child($id).val() + '-' + newData.child('n').val()"
+        }
+      },
+
+      // 화면에 보이는 기록. 누구나 읽고, 스태프는 전부 쓸 수 있다.
+      "pub": {
+        ".read": true,
+        ".write": "newData.parent().child('gate/n').isString() && newData.parent().child('gate/n').val() !== root.child('fest/gate/n').val() && newData.parent().child('gate/v').val() === root.child('fest/secret/pin').val() + '-' + newData.parent().child('gate/n').val()",
+
+        "players": {
+          "$id": {
+            // 학생 등록: 마감 전이고, 새 열쇠를 함께 만들 때만. 승패나 호출은 넣을 수 없다.
+            ".write": "!data.exists() && root.child('fest/pub/cfg/closed').val() !== true && !root.child('fest/own').child($id).exists() && newData.parent().parent().parent().child('own').child($id).isString() && newData.child('n').isString() && newData.child('c').isString() && newData.child('t').val() === now && !newData.child('w').exists() && !newData.child('l').exists() && !newData.child('call').exists()",
+            "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+            "c": { ".validate": "newData.isString() && newData.val().length <= 20" }
+          }
+        },
+
+        "q": {
+          "$game": {
+            ".validate": "$game === 'rhythm' || $game === 'kof' || $game === 'claw'",
+            "$id": {
+              // 학생은 자기 자리만 넣고 뺄 수 있다. 시각은 서버 시각이어야 해서 새치기할 수 없다.
+              ".write": "root.child('fest/pub/players').child($id).exists() && newData.parent().parent().parent().parent().child('proof').child($id).child('n').isString() && newData.parent().parent().parent().parent().child('proof').child($id).child('n').val() !== root.child('fest/proof').child($id).child('n').val() && (!newData.exists() || (!data.exists() && newData.child('t').val() === now))"
+            }
+          }
+        },
+
+        "ack": {
+          "$id": {
+            "$game": {
+              // 호출에 대한 대답. 지금 받은 호출에만 답할 수 있다. (양수: 가요, 음수: 못 가요)
+              ".write": "newData.isNumber() && newData.parent().parent().parent().parent().child('proof').child($id).child('n').isString() && newData.parent().parent().parent().parent().child('proof').child($id).child('n').val() !== root.child('fest/proof').child($id).child('n').val() && root.child('fest/pub/players').child($id).child('call').child($game).child('t').isNumber() && (newData.val() === root.child('fest/pub/players').child($id).child('call').child($game).child('t').val() || newData.val() === 0 - root.child('fest/pub/players').child($id).child('call').child($game).child('t').val())"
+            }
+          }
+        }
+      }
+    }
+  }
+}
