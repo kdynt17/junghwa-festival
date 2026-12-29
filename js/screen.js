@@ -1,6 +1,6 @@
-// 앞에 크게 띄우는 전광판(#screen). 1부에는 태고 순위, 2부에는 킹오파 승수조가 저절로 나온다.
+// 앞에 크게 띄우는 전광판(#screen). 1부에는 태고 순위, 2부에는 킹오파 컴퓨터 자리와 승수존이 저절로 나온다.
 import { html, useState, useEffect, useLayoutEffect, useRef, usePub, Fire, Qr, still, homeUrl } from './ui.js'
-import { cfgOf, ranking, live, matches, person, NAME } from './logic.js'
+import { cfgOf, ranking, live, person, ROW, seatZones, NAME } from './logic.js'
 import { Pools } from './staff.js'
 import { play, unlock } from './sound.js'
 
@@ -67,14 +67,15 @@ function TaikoBoard({ pub }) {
 }
 
 function KofBoard({ pub, cfg }) {
-  const now = live(pub), last = matches(pub).filter(m => m.w).sort((a, b) => b.e - a.e)[0]
+  const by = Object.fromEntries(live(pub).map(m => [m.pc, m]))
+  const side = (m, k) => html`<span class=${k}><small>${m[k]}</small><b>${person(pub, m[k]).n}</b></span>`
   return html`<div class="kof-board">
-    <ul class="fights" aria-label="지금 대전">${now.map(m => html`<li key=${m.id}><span>${m.pc}번</span><b>${person(pub, m.a).n}</b><i>VS</i><b>${person(pub, m.b).n}</b></li>`)}
-      ${!now.length && html`<li class="none">${last ? '다음 대전을 준비하고 있어요.' : '폰에서 대전을 신청하세요.'}</li>`}</ul>
+    <div class="floor">${seatZones(cfg).map(z => html`<section key=${z.name} style=${`--rows:${Math.ceil(z.pcs.length / ROW)}`}><h2 class=${z.z ? 'up' : ''}>${z.name}</h2>
+      <ul>${z.pcs.map(n => { const m = by[n]; return html`<li key=${n} class=${m ? '' : 'none'}><p><b>${n}</b>번 ${m && html`<em>${m.aw || 0}승 대전</em>`}</p>
+        ${m ? html`<div>${side(m, 'a')}<i>VS</i>${side(m, 'b')}</div>` : html`<div>${cfg.off?.['p' + n] ? '안 쓰는 자리' : '비어 있어요'}</div>`}</li>` })}</ul></section>`)}</div>
     <${Pools} pub=${pub} cfg=${cfg} />
-    <p class="rule">같은 승수끼리 붙어요. ${cfg.goal}승하면 우승하고 상품을 뽑아요. ${cfg.ko}패하면 끝나요.</p></div>`
+    <p class="rule">승수가 같은 사람끼리 붙어요. 먼저 ${cfg.goal}승하면 우승하고 상품을 뽑아요. ${cfg.ko}패하면 끝나요.</p></div>`
 }
-
 export function Screen() {
   const [pub, on] = usePub(), cfg = cfgOf(pub)
   const [part, setPart] = useState(0) // 0이면 관리자가 연 부를 따라간다

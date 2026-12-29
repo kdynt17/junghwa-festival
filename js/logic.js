@@ -1,7 +1,7 @@
-// 화면과 상관없는 계산만 모아 둔 파일 (학번, 순위, 승수조, 대전 짝짓기)
+// 화면과 상관없는 계산만 모아 둔 파일 (학번, 순위, 승수존, 자리, 대전 짝짓기)
 
 // 관리자가 바꾸지 않았을 때 쓰는 값
-export const DEFAULTS = { part: 1, pcs: 12, goal: 4, ko: 2, cap: 24, auto: true, grip: 'easy' }
+export const DEFAULTS = { part: 1, pcs: 12, goal: 4, ko: 2, cap: 24, auto: true, first: true, grip: 'easy' }
 export const cfgOf = pub => ({ ...DEFAULTS, ...pub?.cfg })
 export const NAME = { taiko: '태고의 달인', kof: '킹오파98' }
 
@@ -47,7 +47,7 @@ export function kofState(p, queued, cfg) {
 }
 export const canFight = (p, cfg) => !['champ', 'out', 'fight'].includes(kofState(p, null, cfg))
 
-// 지금 0승조에서 대기하거나 대전 중인 사람 수
+// 지금 0승존에서 대기하거나 대전 중인 사람 수
 export const zeros = (q, seat) => list(q?.kof).filter(x => !x.w).length + list(seat).reduce((n, s) => n + (s.z || 0), 0)
 
 export const matches = pub => list(pub.m).filter(m => m.a && m.b)
@@ -60,7 +60,7 @@ export function records(ms) {
   return rec
 }
 
-// 승수조별 명단. 탈락한 사람은 빠진다. [{ w, champ, people }]
+// 승수존별 명단. 탈락한 사람은 빠진다. [{ w, champ, people }]
 export function tiers(pub, cfg) {
   const rows = Array.from({ length: cfg.goal + 1 }, (_, w) => ({ w, champ: w === cfg.goal, people: [] }))
   let out = 0
@@ -75,7 +75,18 @@ export function tiers(pub, cfg) {
   return { rows, out }
 }
 
-export const freeSeats = (pub, cfg) => Array.from({ length: cfg.pcs }, (_, i) => i + 1)
+// 컴퓨터는 한 줄에 3대씩 놓여 있다. 앞 절반 줄(1~6번)은 1승존 이상, 뒤 절반 줄(7~12번)은 0승존.
+// 첫 판(cfg.first)에는 모두 0승이라 전부 0승존으로 쓴다. 줄이 하나뿐이면 나누지 않는다.
+export const ROW = 3
+export function seatZones(cfg) {
+  const cut = cfg.first ? 0 : Math.floor(Math.ceil(cfg.pcs / ROW) / 2) * ROW
+  const nums = (from, to) => Array.from({ length: to - from }, (_, i) => from + i + 1)
+  if (!cut) return [{ z: cfg.first ? 0 : null, name: cfg.first ? '첫 판, 모두 0승존' : '모든 승수', pcs: nums(0, cfg.pcs) }]
+  return [{ z: 1, name: '1승존 이상', pcs: nums(0, cut) }, { z: 0, name: '0승존', pcs: nums(cut, cfg.pcs) }]
+}
+// 비어 있는 컴퓨터. w 를 주면 그 승수가 앉을 수 있는 존에서만 찾는다.
+export const freeSeats = (pub, cfg, w) => seatZones(cfg)
+  .filter(s => w == null || s.z == null || s.z === (w ? 1 : 0)).flatMap(s => s.pcs)
   .filter(n => !pub.seat?.['p' + n] && !cfg.off?.['p' + n])
 
 // 기다리는 사람을 승수별로 묶는다. 먼저 신청한 사람이 앞.
@@ -92,13 +103,13 @@ export function pools(pub, cfg) {
 }
 
 // 자동 매칭: 같은 승수끼리, 신청한 순서대로. 이미 붙었던 상대는 피하고,
-// 1분을 기다려도 다른 상대가 없으면 다시 붙인다. 오래 기다린 짝부터 빈 컴퓨터에 앉힌다.
+// 1분을 기다려도 다른 상대가 없으면 다시 붙인다. 오래 기다린 짝부터 자기 존의 빈 컴퓨터에 앉힌다.
 // 취소된 대전에서 돌아온 사람(h)은 30초 동안 두어, 스태프가 원하는 상대와 직접 붙일 틈을 준다.
 const REMATCH = 60000, HOLD = 30000
 export function autoPairs(pub, cfg, now) {
   if (cfg.part !== 2 || !cfg.auto) return []
-  const seats = freeSeats(pub, cfg), pairs = []
-  if (!seats.length) return []
+  const pairs = [], used = new Set()
+  if (!freeSeats(pub, cfg).length) return []
   const met = new Set(matches(pub).flatMap(m => [m.a + m.b, m.b + m.a]))
   for (const { people } of pools(pub, cfg)) {
     const rest = people.filter(p => !(Math.abs(now - p.hold) < HOLD))
@@ -109,7 +120,10 @@ export function autoPairs(pub, cfg, now) {
       if (i >= 0) pairs.push({ a, b: rest.splice(i, 1)[0] })
     }
   }
-  return pairs.sort((x, y) => x.a.qt - y.a.qt).slice(0, seats.length).map((p, i) => ({ ...p, pc: seats[i] }))
+  return pairs.sort((x, y) => x.a.qt - y.a.qt).flatMap(p => {
+    const pc = freeSeats(pub, cfg, p.a.w || 0).find(n => !used.has(n))
+    return pc ? (used.add(pc), [{ ...p, pc }]) : []
+  })
 }
 
 // 실력이 반반일 때 ko패 전에 goal승을 채울 확률. 우승자가 몇 명 나올지 어림하는 데 쓴다.

@@ -1,7 +1,7 @@
 // 메인 관리자에게만 붙는 기능: 1부·2부 전환, 태고 점수, 상품, 설정
 import { html, useState, useEffect, useRef, ago, Act, Sure, Pick, Qr, toast, homeUrl } from './ui.js'
 import { save, changePin, logout, newId, demo, NOW } from './db.js'
-import { NAME, SID, REAL, list, who, person, people, ranking, line, live, champRate } from './logic.js'
+import { NAME, SID, REAL, list, who, person, people, ranking, line, live, champRate, seatZones } from './logic.js'
 import { saveScore, dropScore, champs, wipe } from './acts.js'
 
 export const KINDS = { speaker: '스피커', battery: '보조배터리', umbrella: '우산', doll: '인형', bag: '가방', gift: '선물 상자' }
@@ -98,16 +98,16 @@ function Pin({ role, label }) {
 export function Settings({ pub, cfg }) {
   const [title, setTitle] = useState(cfg.title || '')
   const stock = list(pub.p).reduce((s, p) => s + p.q, 0) + list(pub.w).length, joined = people(pub).filter(p => p.w || p.l || p.call?.kof || pub.q?.kof?.[p.id]).length
-  const rate = champRate(cfg.goal, cfg.ko), fit = Math.round(stock / rate)
+  const zones = seatZones({ ...cfg, first: false }), rate = champRate(cfg.goal, cfg.ko), fit = Math.round(stock / rate)
   return html`<div class="cols"><div>
     <section><h2>킹오파 규칙</h2>
       <${Pick} label="우승" value=${cfg.goal} opts=${[3, 4, 5, 6].map(v => [v, v + '승'])} set=${v => save({ 'cfg/goal': v })} />
       <${Pick} label="끝나는 패배" value=${cfg.ko} opts=${[1, 2, 3].map(v => [v, v + '패'])} set=${v => save({ 'cfg/ko': v })} />
       <p class="empty">${cfg.goal}승이면 열 명 중 ${(rate * 10).toFixed(1)}명쯤 우승해요. ${stock ? `상품 ${stock}개면 킹오파 참가자 ${fit}명까지 넉넉해요.` : ''} ${joined ? `지금까지 ${joined}명이 도전했어요.` : ''}</p>
       <${Num} label="컴퓨터" value=${cfg.pcs} min=${1} max=${30} unit="대" set=${v => save({ 'cfg/pcs': v })} />
-      <p class="empty">한 대에 두 명씩, 한꺼번에 ${cfg.pcs * 2}명이 대전해요.</p>
-      <${Pick} label="0승조 정원" value=${cfg.cap} opts=${[12, 24, 36, 48, 999].map(v => [v, v === 999 ? '제한 없음' : v + '명'])} set=${v => save({ 'cfg/cap': v })} />
-      <p class="empty">0승조가 정원만큼 차면 새로 신청할 수 없고, 자리가 나면 다시 열려요. 이미 도전 중인 사람은 계속할 수 있어요.</p></section>
+      <p class="empty">한 대에 두 명씩, 한꺼번에 ${cfg.pcs * 2}명이 대전해요. ${zones.length > 1 ? `한 줄에 3대씩 놓고, 1~${zones[0].pcs.length}번은 1승존 이상, ${zones[1].pcs[0]}~${cfg.pcs}번은 0승존이에요. 첫 판에는 모두 0승존이고, 킹오파 화면에서 바꿔요.` : ""}</p>
+      <${Pick} label="0승존 정원" value=${cfg.cap} opts=${[12, 24, 36, 48, 999].map(v => [v, v === 999 ? '제한 없음' : v + '명'])} set=${v => save({ 'cfg/cap': v })} />
+      <p class="empty">0승존이 정원만큼 차면 새로 신청할 수 없고, 자리가 나면 다시 열려요. 이미 도전 중인 사람은 계속할 수 있어요.</p></section>
     <section><h2>부스</h2>
       <div class="add"><input aria-label="부스 이름" placeholder="축제 오락실" maxlength="20" value=${title} onInput=${e => setTitle(e.target.value)} /><${Act} run=${() => save({ 'cfg/title': title.trim() || null })} done="이름을 저장했어요">부스 이름 저장<//></div>
       <${Pick} label="새 학생 등록" value=${!!cfg.closed} opts=${[[false, '받기'], [true, '마감']]} set=${v => save({ 'cfg/closed': v })} /></section>

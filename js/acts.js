@@ -52,9 +52,9 @@ const undo = (m, back, hold) => ({
 })
 export const cancel = (m, back) => save(undo(m, back, back.length === 2))
 
-// 컴퓨터가 고장 났을 때: 그 자리를 끄고 빈 컴퓨터로 옮긴다. 빈 곳이 없으면 둘 다 다시 기다린다.
+// 컴퓨터가 고장 났을 때: 그 자리를 끄고 같은 존의 빈 컴퓨터로 옮긴다. 빈 곳이 없으면 둘 다 다시 기다린다.
 export async function moveSeat(pub, cfg, m) {
-  const pc = freeSeats(pub, cfg)[0], off = { ['cfg/off/p' + m.pc]: true }
+  const pc = freeSeats(pub, cfg, m.aw || m.bw || 0)[0], off = { ['cfg/off/p' + m.pc]: true }
   if (!pc) return save({ ...off, ...undo(m, [m.a, m.b]) })
   return save({
     ...off, ['seat/p' + m.pc]: null, ['seat/p' + pc]: { m: m.id, z: (m.aw ? 0 : 1) + (m.bw ? 0 : 1) }, [`m/${m.id}/pc`]: pc,
@@ -137,6 +137,6 @@ export function wipe(pub) {
   return save({
     ...Object.fromEntries(['players', 'q', 'ack', 'm', 'taiko', 'rank', 'seat', 'claw', 'w'].map(k => [k, null])),
     ...Object.fromEntries(Object.entries(back).map(([k, n]) => [`p/${k}/q`, pub.p[k].q + n])),
-    'cfg/part': 1, '/own': null, '/proof': null,
+    'cfg/part': 1, 'cfg/first': null, '/own': null, '/proof': null,
   })
 }

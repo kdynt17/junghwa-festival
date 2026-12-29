@@ -133,9 +133,15 @@ function Taiko({ s, me, refresh, no }) {
 const Wins = ({ w = 0, goal }) => html`<span class="wins" role="img" aria-label=${`${goal}승 중 ${w}승`}>${Array.from({ length: goal }, (_, i) => html`<i class=${i < w ? 'on' : ''}></i>`)}</span>`
 
 function Hud({ p, cfg }) {
-  return html`<div class="hud"><p><b>${p.w || 0}승 ${p.l || 0}패</b> <small>${cfg.goal}승하면 우승, ${cfg.ko}패하면 끝</small></p>
+  return html`<div class="hud"><p><b>${p.w || 0}승 ${p.l || 0}패</b> <small>지금 ${p.w || 0}승존</small></p>
     <${Life} l=${p.l} ko=${cfg.ko} /><${Wins} w=${p.w} goal=${cfg.goal} /></div>`
 }
+
+// 규칙은 관리자가 정한 승수와 패수에 맞춰 나온다
+const Rules = ({ w, cfg }) => html`<dl class="rules">
+  <div><dt>상대</dt><dd>나와 똑같은 <b>${w}승</b>끼리만 붙어요.</dd></div>
+  <div><dt>우승</dt><dd>먼저 <b>${cfg.goal}승</b>을 하면 우승하고 상품을 뽑아요.</dd></div>
+  <div><dt>끝</dt><dd><b>${cfg.ko}패</b>를 하면 끝나요. 다른 부스로 가요.</dd></div></dl>`
 
 const Versus = ({ p, id, call }) => html`<div class="versus">
   <div class="p1"><small>${id}</small><b>${p.n}</b><span>${p.w || 0}승</span></div><i>VS</i>
@@ -168,13 +174,13 @@ function Kof({ s, me, refresh, no }) {
       <p class="note-line">대전이 끝나면 스태프가 결과를 넣어요. 둘이 같이 스태프에게 알려 주세요.</p>`
   else if (st === 'wait') body = html`<${Sign} s="wait">상대가 정해지면 이 폰이 울려요. 화면을 켜 두세요.<//>
       <p class="search">상대를 찾는 중</p>
-      <p class="note-line">${w}승끼리 붙어요. ${mates > 1 ? `지금 ${w}승 ${mates}명이 같이 기다려요.` : `${w}승인 사람이 한 명 더 오면 시작해요.`}</p>
+      <p class="note-line">${cfg.first && w ? "첫 판이 모두 끝나면 1승존 자리가 열려요." : mates > 1 ? `지금 ${w}승 ${mates}명이 같이 기다려요.` : `${w}승인 사람이 한 명 더 오면 시작해요.`}</p><${Rules} w=${w} cfg=${cfg} />
       <${Act} class="ghost" run=${put(null)} done="대전 신청을 취소했어요">신청 취소<//>`
   else if (full) body = html`<${Sign} s="wait">지금은 자리가 다 찼어요. 자리가 나면 버튼이 켜져요.<//>
-      <button type="button" class="btn push" disabled>자리 없음</button><p class="note-line">0승조 ${zeros(q, seat)}명, 정원 ${cfg.cap}명</p>`
+      <button type="button" class="btn push" disabled>자리 없음</button><p class="note-line">0승존 ${zeros(q, seat)}명, 정원 ${cfg.cap}명</p><${Rules} w=${w} cfg=${cfg} />`
   else body = html`<${Sign} s="act">${st === 'fresh' ? '버튼을 누르면 상대를 찾아 줘요.' : w ? `${w}승! 버튼을 누르면 ${w}승인 상대를 찾아 줘요.` : '아직 기회가 남았어요. 버튼을 누르면 다시 상대를 찾아요.'}<//>
       <${Act} class="push" run=${put({ t: NOW, w })} done="대전을 신청했어요">${st === 'fresh' ? '대전 신청' : '다음 대전 신청'}<//>
-      ${st === 'fresh' && html`<p class="note-line">같이 온 친구와 붙고 싶으면 누르기 전에 스태프에게 말하세요.</p>`}`
+      ${st === 'fresh' && html`<p class="note-line">같이 온 친구와 붙고 싶으면 누르기 전에 스태프에게 말하세요.</p>`}<${Rules} w=${w} cfg=${cfg} />`
   return html`<${Hud} p=${p} cfg=${cfg} />${body}`
 }
 

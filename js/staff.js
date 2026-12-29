@@ -2,7 +2,7 @@
 // 같은 창이고, 관리자에게만 admin.js 의 기능이 더 붙는다.
 import { html, useState, useEffect, usePub, useNow, ago, Toast, Act, Sure, Pick, Life } from './ui.js'
 import { read, save, login, setupStaff, setupAdmin, logout, ready, demo, demoReset } from './db.js'
-import { NAME, SID, REAL, list, who, person, people, cfgOf, line, pools, live, matches, tiers, freeSeats, kofState, canFight, ackOf } from './logic.js'
+import { NAME, SID, REAL, list, who, person, people, cfgOf, line, pools, live, matches, tiers, ROW, seatZones, freeSeats, kofState, canFight, ackOf } from './logic.js'
 import { callUp, drop, seatPairs, recall, cancel, moveSeat, win, swap, useMatcher, addPerson, joinLine, removePerson, champs } from './acts.js'
 import { ScoreEntry, RankList, Prizes, Settings, PartSwitch } from './admin.js'
 import { sample } from './sample.js'
@@ -60,47 +60,77 @@ function TaikoPane({ pub, cfg, now, admin }) {
 }
 
 // ---- 2부 킹오파98 ----
+// 관리자 화면은 자리마다 승리 버튼까지 바로 보이고, 나머지는 "더 보기"에 있다.
 function Seat({ pub, cfg, m, now, admin }) {
+  const [more, setMore] = useState(!admin)
   const side = k => {
     const id = m[k], other = m[k === 'a' ? 'b' : 'a'], p = person(pub, id)
     return html`<div class=${'side ' + k}>
-      <p class="fighter"><small>${id}</small><b>${p.n || '?'}</b><span>${p.w || 0}승</span> <${Life} l=${p.l} ko=${cfg.ko} /></p>
+      <p class="fighter"><small>${id}</small> <b>${p.n || '?'}</b><span>${p.w || 0}승</span> <${Life} l=${p.l} ko=${cfg.ko} /></p>
+      <${Ack} pub=${pub} id=${id} game="kof" />
       <${Sure} class="winner" tone="go" ask="승리 확정" run=${() => win(pub, m, id)} done=${`${p.n} 승리로 저장했어요`}>승리<//>
-      <div class="under"><${Ack} pub=${pub} id=${id} game="kof" />
-        <${Sure} ask="뺄까요?" class="small" run=${() => cancel(m, [other])} done=${`${p.n} 빼고, 상대는 다시 기다려요`}>안 왔어요<//></div>
+      ${more && html`<${Sure} ask="뺄까요?" class="small" run=${() => cancel(m, [other])} done=${`${p.n} 빼고, 상대는 다시 기다려요`}>안 왔어요<//>`}
     </div>`
   }
-  return html`<li class="seat"><p class="seat-no"><b>${m.pc}</b>번 컴퓨터 <small>${ago(now, m.t)}</small></p>
+  return html`<li class=${'seat' + (admin ? '' : ' wide')}><p class="seat-no"><b>${m.pc}</b>번 컴퓨터 <small>${ago(now, m.t)}</small>
+      ${admin && html`<button type="button" class="btn small" aria-expanded=${more} onClick=${() => setMore(!more)}>${more ? '접기' : '더 보기'}</button>`}</p>
     <div class="fight">${side('a')}<i class="vs">VS</i>${side('b')}</div>
-    <div class="seat-foot"><${Act} class="small" run=${() => recall(m)} done="두 사람을 다시 불렀어요">다시 부르기<//>
+    ${more && html`<div class="seat-foot"><${Act} class="small" run=${() => recall(m)} done="두 사람을 다시 불렀어요">다시 부르기<//>
       <${Sure} ask="취소할까요?" class="small" run=${() => cancel(m, [m.a, m.b])} done="대전을 취소했어요. 30초 안에 직접 붙이지 않으면 자동으로 짝이 정해져요">대전 취소<//>
-      <${Sure} ask="이 컴퓨터를 끌까요?" class="small" run=${() => moveSeat(pub, cfg, m)} done=${`${m.pc}번을 껐어요. 다시 쓰려면 메인 관리자가 켜 주세요`}>컴퓨터 고장<//></div></li>`
+      <${Sure} ask="이 컴퓨터를 끌까요?" class="small" run=${() => moveSeat(pub, cfg, m)} done=${`${m.pc}번을 껐어요. 다시 쓰려면 메인 관리자가 켜 주세요`}>컴퓨터 고장<//></div>`}</li>`
 }
 
-// 같이 온 친구나 상대가 없는 사람을 스태프가 직접 붙인다
+// 컴퓨터가 실제로 놓인 모양 그대로 한 줄에 3대씩. 1승존 이상이 앞줄, 0승존이 뒷줄.
+// 스태프 폰은 칸이 좁아서 이름만 보이고, 누르면 그 줄 밑에 승리 버튼이 펼쳐진다.
+function Floor({ pub, cfg, now, admin }) {
+  const [open, setOpen] = useState(null)
+  const seats = live(pub), by = Object.fromEntries(seats.map(m => [m.pc, m])), free = freeSeats(pub, cfg), zones = seatZones(cfg)
+  zones.at(-1).pcs.push(...seats.map(m => m.pc).filter(n => n > cfg.pcs))
+  const blank = n => {
+    const off = cfg.off?.['p' + n]
+    return html`<li key=${'e' + n} class=${'seat blank' + (off ? ' off' : '')}><p class="seat-no"><b>${n}</b>번</p><p>${off ? '안 쓰는 중' : '비어 있음'}</p>
+      ${admin && html`<${Act} class="small" run=${() => save({ ['cfg/off/p' + n]: off ? null : true })}>${off ? '다시 쓰기' : '고장, 안 쓰기'}<//>`}</li>`
+  }
+  const cell = n => {
+    const m = by[n]
+    if (!m) return blank(n)
+    if (admin) return html`<${Seat} key=${m.id} pub=${pub} cfg=${cfg} m=${m} now=${now} admin />`
+    const name = k => { const a = ackOf(pub, m[k], 'kof'); return html`<span class=${k}><b>${person(pub, m[k]).n || '?'}</b>${a && html`<i class=${a}>${a === 'yes' ? '오는 중' : '못 온대요'}</i>`}</span>` }
+    return html`<li key=${m.id} class="cell"><button type="button" aria-expanded=${open === m.id} onClick=${() => setOpen(open === m.id ? null : m.id)}>
+      <span class="no"><b>${n}</b>번 <small>${m.aw || 0}승</small></span>${name('a')}${name('b')}</button></li>`
+  }
+  return zones.map(z => html`<div class="zone" key=${z.name}>
+    <h3 class=${z.z ? 'up' : ''}>${z.name} <b>남은 컴퓨터 ${free.filter(n => z.pcs.includes(n)).length}대</b></h3>
+    <ul class=${'seats ' + (admin ? 'grid' : 'map')}>${Array.from({ length: Math.ceil(z.pcs.length / ROW) }, (_, i) => {
+      const row = z.pcs.slice(i * ROW, i * ROW + ROW), m = !admin && row.map(n => by[n]).find(m => m && m.id === open)
+      return [...row.map(cell), m && html`<${Seat} key=${'open' + m.id} pub=${pub} cfg=${cfg} m=${m} now=${now} />`]
+    })}</ul></div>`)
+}
+
+// 같이 온 친구를 스태프가 직접 붙인다. 승수가 같은 사람끼리만 되고, 컴퓨터는 그 존의 빈 자리를 앞 번호부터 저절로 고른다.
 function HandPick({ pub, cfg }) {
   const [sel, setSel] = useState([]), [find, setFind] = useState('')
-  const waiting = pools(pub, cfg).flatMap(g => g.people), key = find.trim()
-  const found = key ? people(pub).filter(p => who(p).includes(key) && canFight(p, cfg)).slice(0, 12) : waiting
-  const picked = sel.map(id => person(pub, id)).filter(p => p.n && canFight(p, cfg)).map(p => ({ ...p, qt: pub.q?.kof?.[p.id]?.t }))
-  const seat = freeSeats(pub, cfg)[0]
-  const toggle = id => { setSel(s => s.includes(id) ? s.filter(x => x !== id) : [...s.slice(-1), id]); setFind('') }
-  return html`<section><h2>직접 붙이기</h2>
-    <p class="empty">같이 온 친구처럼 정해진 상대가 있을 때 두 사람을 고르세요. 신청하지 않은 사람도 학번이나 이름으로 찾을 수 있어요.</p>
+  const key = find.trim(), waiting = pools(pub, cfg), wins = p => p?.w || 0
+  const rows = Array.from({ length: cfg.goal }, (_, w) => ({ w, people: key ? people(pub).filter(p => wins(p) === w && who(p).includes(key) && canFight(p, cfg)).slice(0, 8) : waiting.find(g => g.w === w)?.people || [] }))
+  const picked = sel.map(id => person(pub, id)).filter((p, i, all) => p.n && canFight(p, cfg) && wins(p) === wins(all.at(-1))).map(p => ({ ...p, qt: pub.q?.kof?.[p.id]?.t }))
+  const [a, b] = picked, seat = a && freeSeats(pub, cfg, wins(a))[0]
+  // 승수가 다른 사람을 누르면 그 사람부터 새로 고른다
+  const toggle = p => { setSel(s => s.includes(p.id) ? s.filter(x => x !== p.id) : [...s.filter(x => wins(pub.players?.[x]) === wins(p)).slice(-1), p.id]); setFind('') }
+  return html`<section class="hand"><h2>직접 붙이기</h2>
+    <p class="empty">승수가 같은 두 사람을 고르세요. 신청하지 않은 사람은 학번이나 이름으로 찾으면 나와요.</p>
     <input type="search" aria-label="학번이나 이름으로 찾기" placeholder="학번이나 이름" value=${find} onInput=${e => setFind(e.target.value)} />
-    <div class="chips">${found.map(p => html`<button type="button" key=${p.id} aria-pressed=${sel.includes(p.id)} onClick=${() => toggle(p.id)}>${who(p)} <small>${p.w || 0}승</small></button>`)}</div>
-    ${key && !found.length && html`<p class="empty">붙일 수 있는 사람이 없어요. 대전 중이거나 끝난 사람은 나오지 않아요.</p>`}
-    ${picked.length > 0 && html`<div class="pick"><span><b>${who(picked[0])}</b>${picked[1] ? html` 대 <b>${who(picked[1])}</b>` : ', 상대를 골라 주세요'}
-        ${picked[1] && (picked[0].w || 0) !== (picked[1].w || 0) && html` <em class="tag no">승수 다름</em>`}</span>
-      ${picked[1] && html`<${Act} class="go" disabled=${!seat} run=${async () => { await seatPairs([{ a: picked[0], b: picked[1], pc: seat }]); setSel([]) }} done=${`${seat}번 컴퓨터로 불렀어요`}>${seat ? `${seat}번 컴퓨터에 붙이기` : '빈 컴퓨터 없음'}<//>`}</div>`}
+    <dl class="by-zone">${rows.map(r => html`<div key=${r.w} class=${a && wins(a) !== r.w ? 'other' : ''}><dt>${r.w}승존</dt><dd class="chips">${r.people.map(p => html`<button type="button" key=${p.id} aria-pressed=${sel.includes(p.id)} onClick=${() => toggle(p)}>${who(p)}</button>`)}
+      ${!r.people.length && html`<span class="none">${key ? '찾는 사람 없음' : '기다리는 사람 없음'}</span>`}</dd></div>`)}</dl>
+    ${a && html`<div class="pick"><span><b>${who(a)}</b>${b ? html` 대 <b>${who(b)}</b>` : `, ${wins(a)}승인 상대를 골라 주세요`}</span>
+      <div class="pick-do"><button type="button" class="btn" onClick=${() => setSel([])}>다시 고르기</button>
+        ${b && html`<${Act} class="go" disabled=${!seat} run=${async () => { await seatPairs([{ a, b, pc: seat }]); setSel([]) }} done=${`${seat}번 컴퓨터로 불렀어요`}>${seat ? `${seat}번 컴퓨터에 붙이기` : cfg.first && wins(a) ? '첫 판이 끝나면 열려요' : '빈 컴퓨터 없음'}<//>`}</div></div>`}
   </section>`
 }
-
 function Waiting({ pub, cfg, now }) {
   const groups = pools(pub, cfg), total = groups.reduce((n, g) => n + g.people.length, 0)
   return html`<section><h2>상대를 기다리는 사람 <b>${total}</b></h2>
     ${!total && html`<p class="empty">지금은 없어요. 학생이 폰에서 대전을 신청하면 여기에 나와요.</p>`}
-    ${groups.map(g => html`<div key=${g.w}><h3>${g.w}승 <small>${g.people.length}명</small></h3><ul class="rows">${g.people.map(p => html`<li key=${p.id}><div class="name"><b>${who(p)}</b> <small>${ago(now, p.qt)} 신청</small>
+    ${groups.map(g => html`<div key=${g.w}><h3>${g.w}승존 <small>${g.people.length}명</small></h3><ul class="rows">${g.people.map(p => html`<li key=${p.id}><div class="name"><b>${who(p)}</b> <small>${ago(now, p.qt)} 신청</small>
       ${g.people.length === 1 && now - p.qt > 180000 && html` <em class="tag no">같은 승수 상대 없음</em>`}</div>
       <${Sure} ask="뺄까요?" class="small" run=${() => drop(p.id, 'kof')}>빼기<//></li>`)}</ul></div>`)}
     <h3>폰이 없는 사람 신청</h3><${AddPerson} pub=${pub} cfg=${cfg} game="kof" />
@@ -115,36 +145,36 @@ function Past({ pub, now }) {
       <${Sure} ask="상대가 이겼나요?" class="small" run=${() => swap(pub, m)} done="승자를 바꿨어요">승자 바꾸기<//></li>`)}</ol></section>`
 }
 
-// 승수조. 전광판에서도 같은 모양을 쓴다.
+// 승수존. 전광판에서도 같은 모양을 쓴다.
 export function Pools({ pub, cfg }) {
   const { rows, out } = tiers(pub, cfg)
   return html`<div class="pools" style=${`--n:${rows.length}`}>${rows.map(r => html`<section key=${r.w} class=${'pool' + (r.champ ? ' champ' : '')} style=${`--size:${Math.max(1, Math.ceil(r.people.length / 12))}`}>
-      <h3>${r.champ ? '우승' : r.w + '승조'} <b>${r.people.length}명</b></h3>
+      <h3>${r.champ ? '우승' : r.w + '승존'} <b>${r.people.length}명</b></h3>
       <ul>${r.people.map(p => html`<li key=${p.id} data-k=${p.id} class=${p.st}><small>${p.id}</small><b>${p.n}</b>${p.st === 'fight' ? html`<em>${p.call.kof.pc}번</em>` : r.champ ? (p.gift ? html`<em>상품 받음</em>` : '') : html`<${Life} l=${p.l} ko=${cfg.ko} />`}</li>`)}</ul></section>`)}
     ${out > 0 && html`<p class="outs">도전을 마친 사람 ${out}명은 명단에서 뺐어요.</p>`}</div>`
 }
 
 function KofPane({ pub, cfg, now, admin }) {
-  const seats = live(pub), by = Object.fromEntries(seats.map(m => [m.pc, m]))
-  const all = Array.from({ length: Math.max(cfg.pcs, ...seats.map(m => m.pc)) }, (_, i) => i + 1)
+  const seats = live(pub), late = cfg.first ? pools(pub, cfg).filter(g => g.w).reduce((n, g) => n + g.people.length, 0) : 0
+  const cut = seatZones({ ...cfg, first: false })
   const head = html`<h2>지금 대전 <b>컴퓨터 ${cfg.pcs}대 중 ${seats.length}대</b></h2>`
+  const side = html`<${HandPick} pub=${pub} cfg=${cfg} /><${Waiting} pub=${pub} cfg=${cfg} now=${now} /><${Past} pub=${pub} now=${now} />`
   if (!admin) return html`<div>
     <section>${head}${!cfg.auto && html`<p class="empty">자동 매칭이 멈춰 있어요. 아래 "직접 붙이기"로 대전을 시작하세요.</p>`}
-      ${!seats.length && html`<p class="empty">진행 중인 대전이 없어요. 신청한 사람이 둘이 되면 저절로 짝이 정해지고 두 사람 폰이 울려요.</p>`}
-      <ul class="seats">${seats.map(m => html`<${Seat} key=${m.id} pub=${pub} cfg=${cfg} m=${m} now=${now} />`)}</ul></section>
-    <${Waiting} pub=${pub} cfg=${cfg} now=${now} /><${HandPick} pub=${pub} cfg=${cfg} /><${Past} pub=${pub} now=${now} /></div>`
+      <p class="empty">${seats.length ? '대전 칸을 누르면 승리 버튼이 나와요.' : '신청한 사람이 둘이 되면 저절로 짝이 정해지고 두 사람 폰이 울려요.'}</p>
+      <${Floor} pub=${pub} cfg=${cfg} now=${now} /></section>${side}</div>`
   return html`<div class="arena">
     <div class="stage">
-      <section><div class="bar"><h2>승수조</h2><a class="btn" href="#screen" target="_blank">앞 화면에 띄우기</a></div><${Pools} pub=${pub} cfg=${cfg} /></section>
-      <section><div class="bar">${head}<${Pick} label="자동 매칭" value=${cfg.auto} opts=${[[true, '켜기'], [false, '멈추기']]} set=${v => save({ 'cfg/auto': v })} /></div>
-        <ul class="seats grid">${all.map(n => by[n] ? html`<${Seat} key=${by[n].id} pub=${pub} cfg=${cfg} m=${by[n]} now=${now} admin />`
-          : html`<li key=${'e' + n} class=${'seat blank' + (cfg.off?.['p' + n] ? ' off' : '')}><p class="seat-no"><b>${n}</b>번 컴퓨터</p><p>${cfg.off?.['p' + n] ? '안 쓰는 중' : '비어 있음'}</p>
-            <${Act} class="small" run=${() => save({ ['cfg/off/p' + n]: cfg.off?.['p' + n] ? null : true })}>${cfg.off?.['p' + n] ? '다시 쓰기' : '고장, 안 쓰기'}<//></li>`)}</ul></section>
+      <section><div class="bar">${head}<a class="btn" href="#screen" target="_blank">앞 화면에 띄우기</a></div>
+        <div class="bar switches">${cut.length > 1 && html`<${Pick} label="자리" value=${!!cfg.first} opts=${[[true, '첫 판 (모두 0승존)'], [false, '존 나누기']]} set=${v => save({ 'cfg/first': v })} />`}
+          <${Pick} label="자동 매칭" value=${cfg.auto} opts=${[[true, '켜기'], [false, '멈추기']]} set=${v => save({ 'cfg/auto': v })} /></div>
+        ${late > 0 && html`<p class="notice" role="status">1승 이상 ${late}명이 자리를 기다려요. "존 나누기"를 누르면 1~${cut[0].pcs.length}번이 1승존 이상이 돼요.</p>`}
+        <${Floor} pub=${pub} cfg=${cfg} now=${now} admin /></section>
+      <section><h2>승수존</h2><${Pools} pub=${pub} cfg=${cfg} /></section>
     </div>
-    <aside><${Waiting} pub=${pub} cfg=${cfg} now=${now} /><${HandPick} pub=${pub} cfg=${cfg} /><${Past} pub=${pub} now=${now} /></aside>
+    <aside>${side}</aside>
   </div>`
 }
-
 // ---- 참가자 ----
 function PeoplePane({ pub, cfg, now, admin }) {
   const [find, setFind] = useState(''), [edit, setEdit] = useState(null)

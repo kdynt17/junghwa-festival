@@ -9,7 +9,7 @@ export function sample(part) {
   const rnd = n => (seed = seed * 48271 % 2147483647) % n
   const now = Date.now(), min = 60000, ids = []
   const pub = {
-    cfg: { part }, players: {}, q: { taiko: {}, kof: {} }, taiko: {}, m: {}, seat: {},
+    cfg: { part, first: false }, players: {}, q: { taiko: {}, kof: {} }, taiko: {}, m: {}, seat: {},
     p: { p1: { n: '블루투스 스피커', q: 2, k: 'speaker' }, p2: { n: '보조배터리', q: 1, k: 'battery' }, p3: { n: '헬로키티 우산', q: 1, k: 'umbrella' }, p4: { n: '인형', q: 4, k: 'doll' }, p5: { n: '쿠로미 가방', q: 1, k: 'bag' } },
   }
   for (let i = 0; ids.length < 80; i++) {
@@ -36,16 +36,16 @@ export function sample(part) {
     }
   }
   const free = ids.slice(0, 58).filter(id => of(id)[1] < 2 && of(id)[0] < 4), used = new Set()
-  let pc = 1
+  let up = 1, low = 7
   const seat = (a, b) => {
+    const pc = of(a)[0] ? up++ : low++
     const m = 'live' + pc, t = now - rnd(5) * min
     pub.m[m] = { a, b, aw: of(a)[0], bw: of(b)[0], pc, t }
     pub.seat['p' + pc] = { m, z: (of(a)[0] ? 0 : 1) + (of(b)[0] ? 0 : 1) }
     for (const [x, y] of [[a, b], [b, a]]) { used.add(x); P[x].call = { kof: { t, m, pc, vs: y + ' ' + P[y].n, vw: of(y)[0], vl: of(y)[1] } } }
-    pc++
   }
   for (const w of [0, 1, 2, 3]) { const g = free.filter(id => of(id)[0] === w); for (let i = 0; i + 1 < g.length && i < 4; i += 2) seat(g[i], g[i + 1]) }
-  for (let i = 58; i < 64; i += 2) seat(ids[i], ids[i + 1])
+  for (let i = 58; i < 66; i += 2) seat(ids[i], ids[i + 1])
   free.filter(id => !used.has(id)).slice(0, 4).forEach((id, i) => { pub.q.kof[id] = { t: now - (4 - i) * min, w: of(id)[0] } })
   return pub
 }
