@@ -4,7 +4,7 @@
       // 비밀번호. 비어 있을 때 한 번만 만들 수 있고, 아무도 읽을 수 없다.
       "secret": {
         "pin": {
-          ".write": "!data.exists() && newData.isString() && newData.val().length >= 6 && newData.val().length <= 40"
+          ".write": "!data.exists() && newData.isString() && newData.val().length >= 4 && newData.val().length <= 40"
         }
       },
 
