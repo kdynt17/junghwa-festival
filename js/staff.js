@@ -312,11 +312,11 @@ export function Lock({ onDone, children }) {
   const [p, set] = useState(''), [first, setFirst] = useState(false)
   return html`<main class="join">
     <h1>${children}</h1>
-    <p>${first ? '처음 한 번만 만들어요. 영어와 숫자를 섞어 6자 이상으로 정하고 스태프끼리만 공유하세요.' : '스태프 비밀번호를 넣어 주세요. 이 기기에서는 다음부터 묻지 않아요.'}</p>
+    <p>${first ? '처음 한 번만 만들어요. 영어와 숫자를 섞어 4자 이상으로 정하고 스태프끼리만 공유하세요.' : '스태프 비밀번호를 넣어 주세요. 이 기기에서는 다음부터 묻지 않아요.'}</p>
     <form onSubmit=${e => { e.preventDefault(); e.currentTarget.querySelector('.go')?.click() }}>
       <label for="pin">${first ? '새 비밀번호' : '비밀번호'}</label>
       <input id="pin" type="password" autocomplete=${first ? 'new-password' : 'current-password'} maxlength="40" value=${p} onInput=${e => set(e.target.value)} />
-      <${Act} class="go big" disabled=${p.length < 6} run=${async () => { await (first ? setup : login)(p); onDone() }}>${first ? '비밀번호 만들기' : '들어가기'}<//>
+      <${Act} class="go big" disabled=${p.length < 4} run=${async () => { await (first ? setup : login)(p); onDone() }}>${first ? '비밀번호 만들기' : '들어가기'}<//>
       <button type="submit" hidden></button>
     </form>
     <button type="button" class="quiet" onClick=${() => setFirst(!first)}>${first ? '이미 만든 비밀번호가 있어요' : '처음이라 비밀번호를 만들어야 해요'}</button>
