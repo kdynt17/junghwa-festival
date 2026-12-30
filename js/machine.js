@@ -50,6 +50,55 @@ export function doll(kind) {
   return g
 }
 
+// 앉아 있는 강아지 인형. 요정 강아지는 날개와 별 지팡이가 있고, 나머지는 목걸이를 한다.
+function puppy({ coat, ear, face, collar, fairy }) {
+  const g = new T.Group(), k = '#1b1b2b'
+  blob(g, coat, 0, 0.38, 0, 0.35, 0.39, 0.32); blob(g, face, 0, 0.4, 0.1, 0.24, 0.29, 0.25)
+  blob(g, coat, 0, 0.95, 0.02, 0.38, 0.34, 0.33)
+  blob(g, face, 0, 0.85, 0.29, 0.18, 0.135, 0.14); blob(g, k, 0, 0.92, 0.42, 0.062, 0.046, 0.04); blob(g, '#ff7d95', 0, 0.75, 0.385, 0.05, 0.065, 0.025)
+  blob(g, coat, 0.12, 0.36, -0.36, 0.07, 0.19, 0.08).rotation.set(-0.5, 0, -0.4)
+  for (const s of [-1, 1]) {
+    blob(g, ear, s * 0.38, 0.93, 0.02, 0.1, 0.28, 0.17).rotation.z = s * 0.28
+    blob(g, k, s * 0.15, 1.02, 0.315, 0.05, 0.06, 0.03); blob(g, '#fff', s * 0.15 + 0.016, 1.045, 0.343, 0.016)
+    blob(g, coat, s * 0.3, 0.16, 0.02, 0.17, 0.17, 0.23)
+    blob(g, coat, s * 0.17, 0.24, 0.22, 0.1, 0.22, 0.11); blob(g, face, s * 0.17, 0.07, 0.3, 0.125, 0.08, 0.15)
+  }
+  if (collar) {
+    const c = new T.Mesh(new T.TorusGeometry(0.27, 0.04, 10, 32), paint(collar)); c.position.set(0, 0.65, 0.03); c.rotation.x = Math.PI / 2 + 0.12; g.add(c)
+    blob(g, '#ffc81e', 0, 0.57, 0.32, 0.06, 0.06, 0.025)
+  }
+  if (fairy) {
+    const wing = new T.MeshStandardMaterial({ color: '#a9e4ff', emissive: '#6fbfff', emissiveIntensity: 0.35, roughness: 0.2, transparent: true, opacity: 0.85 })
+    for (const s of [-1, 1]) for (const [x, y, w, h, tilt] of [[0.56, 0.82, 0.2, 0.42, 0.85], [0.48, 0.4, 0.15, 0.28, 1.9]]) {
+      const m = new T.Mesh(ball, wing); m.position.set(s * x, y, -0.24); m.scale.set(w, h, 0.03); m.rotation.z = -s * tilt; g.add(m)
+    }
+    const star = new T.Shape()
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? 0.075 : 0.17; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d) }
+    const gold = new T.MeshStandardMaterial({ color: '#ffc81e', emissive: '#ffb400', emissiveIntensity: 0.35, roughness: 0.4 })
+    const tip = new T.Mesh(new T.ExtrudeGeometry(star, { depth: 0.05, bevelEnabled: false }), gold), stick = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.62, 10), paint('#ffffff'))
+    tip.position.set(0.44, 0.78, 0.36); stick.position.set(0.36, 0.45, 0.37); stick.rotation.z = -0.24; g.add(tip, stick)
+  }
+  g.position.y = -0.66
+  return g
+}
+// 상어 인형. 머리가 +x 쪽이고, 얼굴이 앞에서 보이게 조금 돌려 놓는다.
+function shark() {
+  const g = new T.Group(), a = '#4f83b8', k = '#1b1b2b'
+  blob(g, a, 0, 0, 0, 0.74, 0.37, 0.35); blob(g, '#ffffff', 0.1, -0.1, 0, 0.62, 0.3, 0.335)
+  blob(g, a, -0.72, 0.04, 0, 0.34, 0.17, 0.15)
+  blob(g, a, -1.04, 0.27, 0, 0.11, 0.32, 0.06).rotation.z = 0.55; blob(g, a, -1.0, -0.14, 0, 0.09, 0.2, 0.055).rotation.z = -0.7
+  blob(g, a, -0.1, 0.42, 0, 0.17, 0.3, 0.065).rotation.z = 0.5
+  blob(g, '#6e1022', 0.54, -0.14, 0, 0.195, 0.1, 0.215)
+  for (let i = -2; i <= 2; i++) { const t = new T.Mesh(new T.ConeGeometry(0.034, 0.085, 4), paint('#ffffff')); t.position.set(0.722 - i * i * 0.0125, -0.115, i * 0.066); t.rotation.x = Math.PI; g.add(t) }
+  for (const s of [-1, 1]) {
+    blob(g, '#ffffff', 0.47, 0.12, s * 0.245, 0.085); blob(g, k, 0.505, 0.125, s * 0.29, 0.055)
+    blob(g, a, 0.08, -0.22, s * 0.42, 0.14, 0.05, 0.27).rotation.set(s * 0.45, s * 0.35, 0)
+    for (let i = 0; i < 3; i++) blob(g, '#2f5f92', 0.2 - i * 0.075, 0.03, s * (0.333 + i * 0.006), 0.012, 0.085, 0.02)
+  }
+  g.scale.setScalar(0.86); g.position.x = 0.08; g.rotation.y = -0.6
+  return g
+}
+
 // ---- 캡슐 ----
 export const SHELL = ['#e8332b', '#1b8fd6', '#ffb400', '#2fa84f', '#f2679b', '#7a4fd0']
 const half = (color, top) => {
@@ -115,6 +164,10 @@ const MODEL = {
     for (const s of [-1, 1]) { const b = add(g, new T.TorusGeometry(0.17, 0.05, 10, 24), '#ffb400', s * 0.19, 0.52); b.rotation.z = s * 0.5; b.scale.y = 0.75 }
   },
   doll(g) { const d = doll('bear'); d.position.y = -0.66; g.add(d) },
+  fairy(g) { g.add(puppy({ coat: '#ffc4e0', ear: '#f284b9', face: '#fff4fa', fairy: true })) },
+  brown(g) { g.add(puppy({ coat: '#a4652f', ear: '#6e3d18', face: '#f1d3a6', collar: '#e8332b' })) },
+  white(g) { g.add(puppy({ coat: '#fbfbff', ear: '#dfe2ee', face: '#ffffff', collar: '#1b8fd6' })) },
+  shark(g) { g.add(shark()) },
 }
 export const model = kind => { const g = new T.Group(); (MODEL[kind] || MODEL.gift)(g); return g }
 

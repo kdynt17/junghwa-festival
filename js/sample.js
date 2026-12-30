@@ -1,5 +1,6 @@
 // 연습 모드에서 쓰는 가짜 기록. 이름은 모두 지어낸 것이다.
 import { sid, scoresWith } from './logic.js'
+import { READY } from './admin.js'
 
 const A = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임']
 const B = ['하늘', '바다', '가람', '누리', '다온', '라온', '마루', '새봄', '아라', '한별', '슬기', '보람', '은솔']
@@ -10,7 +11,7 @@ export function sample(part) {
   const now = Date.now(), min = 60000, ids = []
   const pub = {
     cfg: { part, first: false }, players: {}, q: { taiko: {}, kof: {} }, taiko: {}, m: {}, seat: {},
-    p: { p1: { n: '블루투스 스피커', q: 2, k: 'speaker' }, p2: { n: '보조배터리', q: 1, k: 'battery' }, p3: { n: '헬로키티 우산', q: 1, k: 'umbrella' }, p4: { n: '인형', q: 4, k: 'doll' }, p5: { n: '쿠로미 가방', q: 1, k: 'bag' } },
+    p: structuredClone(READY),
   }
   for (let i = 0; ids.length < 80; i++) {
     const id = sid(1 + i % 3, 1 + rnd(6), 1 + rnd(28))

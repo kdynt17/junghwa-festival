@@ -4,9 +4,10 @@ import { save, changePin, logout, newId, demo, NOW } from './db.js'
 import { NAME, SID, REAL, list, who, person, people, ranking, line, live, champRate, seatZones } from './logic.js'
 import { saveScore, dropScore, champs, wipe } from './acts.js'
 
-export const KINDS = { speaker: '스피커', battery: '보조배터리', umbrella: '우산', doll: '인형', bag: '가방', gift: '선물 상자' }
+export const KINDS = { speaker: '스피커', battery: '보조배터리', umbrella: '우산', fairy: '요정 강아지', brown: '갈색 강아지', white: '흰 강아지', shark: '상어', doll: '곰 인형', bag: '가방', gift: '선물 상자' }
 // 준비한 상품
-const READY = { p1: { n: '블루투스 스피커', q: 2, k: 'speaker' }, p2: { n: '보조배터리', q: 1, k: 'battery' }, p3: { n: '헬로키티 우산', q: 1, k: 'umbrella' }, p4: { n: '인형', q: 4, k: 'doll' }, p5: { n: '쿠로미 가방', q: 1, k: 'bag' } }
+export const READY = { p1: { n: '블루투스 스피커', q: 2, k: 'speaker' }, p2: { n: '보조배터리', q: 1, k: 'battery' }, p3: { n: '헬로키티 우산', q: 1, k: 'umbrella' }, 
+  p4: { n: '요정 강아지', q: 1, k: 'fairy' }, p5: { n: '갈색 강아지', q: 1, k: 'brown' }, p6: { n: '흰 강아지', q: 1, k: 'white' }, p7: { n: '상어 인형', q: 1, k: 'shark' }, p8: { n: '쿠로미 가방', q: 1, k: 'bag' } }
 
 export function PartSwitch({ pub, cfg }) {
   const left = line(pub).length, fights = live(pub).length
@@ -70,7 +71,7 @@ export function Prizes({ pub, now }) {
   </div><div>
     <section><h2>기계 안 상품 <b>${left}개</b></h2>
       ${!prizes.length && html`<p class="empty">상품을 넣어야 뽑기를 시작할 수 있어요.</p>
-        <p><${Act} class="go" run=${() => save({ p: READY })} done="준비한 상품을 넣었어요">준비한 상품 9개 한 번에 넣기<//></p><p class="empty">블루투스 스피커 2, 보조배터리 1, 헬로키티 우산 1, 인형 4, 쿠로미 가방 1</p>`}
+        <p><${Act} class="go" run=${() => save({ p: READY })} done="준비한 상품을 넣었어요">준비한 상품 ${list(READY).reduce((s, p) => s + p.q, 0)}개 한 번에 넣기<//></p><p class="empty">${list(READY).map(p => p.n + ' ' + p.q).join(', ')}</p>`}
       <ul class="rows">${prizes.map(p => html`<li key=${p.id} class=${p.q > 0 ? '' : 'gone'}><div class="name"><b>${p.n}</b> <small>${KINDS[p.k]} 모양</small></div>
         <${Act} aria-label=${p.n + ' 하나 빼기'} disabled=${p.q < 1} run=${() => save({ [`p/${p.id}/q`]: p.q - 1 })}>−<//><span class="num mid">${p.q}개</span>
         <${Act} aria-label=${p.n + ' 하나 더하기'} run=${() => save({ [`p/${p.id}/q`]: p.q + 1 })}>+<//>
